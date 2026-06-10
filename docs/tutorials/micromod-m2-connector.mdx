@@ -1,0 +1,149 @@
+---
+title: 'MicroMod M.2 Connector'
+description: 'Use an M.2 connector to add a SparkFun MicroMod module to your board'
+icon: 'code'
+---
+
+## Overview
+
+[SparkFun MicroMod](https://www.sparkfun.com/micromod) is a modular interface
+ecosystem that uses the M.2 edge connector to connect a small "processor board"
+(the MicroMod module) to a larger "carrier board" that you design. The processor
+board plugs into the M.2 connector, and the carrier board exposes whatever
+peripherals you need (USB, sensors, headers, etc.).
+
+In this tutorial we'll create a reusable `MicroModConnector` component that wraps
+the M.2 connector with the MicroMod pinout, and then use it on a simple carrier
+board.
+
+:::info
+  The MicroMod uses the same M.2 connector you'll find on M.2 SSDs and Wi-Fi
+  cards, but with the MicroMod pin assignment. SparkFun publishes the full
+  pinout in their
+  [Graphical Datasheet](https://cdn.sparkfun.com/assets/learn_tutorials/1/1/8/9/MicroMod_General_Pinout_v10_Graphical_Datasheet.pdf).
+:::
+
+## The MicroMod Pinout
+
+A MicroMod connector has 75 pins arranged as a top row (odd pins) and a bottom
+row (even pins). Most pins are dedicated to power, ground, and the standard
+communication buses (USB, UART, SPI, I²C). The table below lists the common
+pins you'll connect to on almost every carrier board — see the
+[Pin Descriptions PDF](https://cdn.sparkfun.com/assets/learn_tutorials/1/2/0/6/SparkFun_MicroMod_Interface_v1.0_-_Pin_Descriptions.pdf)
+for the complete list.
+
+| Pin  | Name      | Function                         |
+|------|-----------|----------------------------------|
+| 1    | GND       | Ground                           |
+| 2    | 3.3V      | 3.3V power input                 |
+| 5    | USB_VIN   | USB 5V input                     |
+| 8    | USB_D-    | USB data −                       |
+| 10   | USB_D+    | USB data +                       |
+| 12   | GND       | Ground                           |
+| 55   | SPI_CIPO  | SPI controller-in / peripheral-out |
+| 57   | SPI_CS    | SPI chip select                  |
+| 59   | SPI_COPI  | SPI controller-out / peripheral-in |
+| 61   | SPI_SCK   | SPI clock                        |
+| 70   | I2C_SDA   | I²C data                         |
+| 72   | I2C_SCL   | I²C clock                        |
+| 73   | UART_TX1  | Primary UART transmit            |
+| 75   | UART_RX1  | Primary UART receive             |
+
+## Creating the Connector Component
+
+Create a file `lib/MicroModConnector.tsx` and describe the connector with a
+`<bug>` and its `pinLabels`. We use the
+[`createUseComponent`](https://docs.tscircuit.com/api-reference/components/chip)
+helper so it's easy to reuse on any carrier board:
+
+```tsx title="lib/MicroModConnector.tsx"
+import { createUseComponent } from "tscircuit"
+import type { CommonLayoutProps } from "@tscircuit/props"
+
+const pinLabels = {
+  "1": "GND",
+  "2": "V3_3",
+  "5": "USB_VIN",
+  "8": "USB_DM",
+  "10": "USB_DP",
+  "12": "GND",
+  "55": "SPI_CIPO",
+  "57": "SPI_CS",
+  "59": "SPI_COPI",
+  "61": "SPI_SCK",
+  "70": "I2C_SDA",
+  "72": "I2C_SCL",
+  "73": "UART_TX1",
+  "75": "UART_RX1",
+} as const
+const pinNames = Object.values(pinLabels)
+
+interface Props extends CommonLayoutProps {
+  name: string
+}
+
+export const MicroModConnector = (props: Props) => {
+  return (
+    <bug
+      {...props}
+      footprint="m2host" // M.2 host edge connector
+      pinLabels={pinLabels}
+      schPinSpacing={0.75}
+    />
+  )
+}
+
+export const useMicroModConnector = createUseComponent(
+  MicroModConnector,
+  pinNames,
+)
+```
+
+:::tip
+  If you need a footprint string for a specific M.2 connector part, paste the
+  landing pattern from its datasheet into
+  [text-to-footprint](https://text-to-footprint.tscircuit.com) to generate one.
+:::
+
+## Using the Connector on a Carrier Board
+
+Now import the connector into your main circuit and break the USB and I²C pins
+out to a header so a host can talk to the MicroMod module:
+
+```tsx title="lib/MyCarrierBoard.tsx"
+import { useMicroModConnector } from "./MicroModConnector"
+
+export const MyCarrierBoard = () => {
+  const M1 = useMicroModConnector("M1")
+
+  return (
+    <board width="40mm" height="40mm">
+      <M1 />
+
+      {/* USB connector breakout */}
+      <pinheader name="J1" pinCount={4} footprint="pinrow4" pcbX={-12} />
+
+      {/* Power */}
+      <trace from=".J1 > .pin1" to=".M1 > .USB_VIN" />
+      <trace from=".J1 > .pin2" to=".M1 > .USB_DM" />
+      <trace from=".J1 > .pin3" to=".M1 > .USB_DP" />
+      <trace from=".J1 > .pin4" to=".M1 > .GND" />
+    </board>
+  )
+}
+```
+
+Click "Run" to see the schematic and PCB views. From here you can connect any of
+the MicroMod buses (SPI, UART, I²C) to the sensors and peripherals on your
+carrier board.
+
+## Next Steps
+
+- Add the rest of the MicroMod pins to `pinLabels` from the
+  [Pinout PDF](https://cdn.sparkfun.com/assets/learn_tutorials/1/2/0/6/SparkFun_MicroMod_Interface_v1.0_-_Pinout.pdf)
+  as your design needs them.
+- Read SparkFun's
+  [Getting Started with MicroMod](https://learn.sparkfun.com/tutorials/getting-started-with-micromod)
+  guide for the full ecosystem overview.
+- Break out the SPI and I²C buses to Qwiic/STEMMA connectors to chain SparkFun
+  sensor boards.
