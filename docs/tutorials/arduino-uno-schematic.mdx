@@ -1,0 +1,230 @@
+---
+title: 'Arduino Uno (Schematic Only)'
+description: 'Create the schematic for an Arduino Uno using the ATmega328P microcontroller and its supporting components'
+icon: 'code'
+---
+
+## Overview
+
+In this tutorial, we'll recreate the core schematic of the **Arduino Uno**. The
+Arduino Uno is built around the ATmega328P microcontroller, a 16 MHz crystal, a
+reset circuit and the digital/analog headers that expose the chip's pins.
+
+This tutorial focuses on the **schematic only**, so every component is placed
+with `schX`/`schY` and there is no PCB layout to worry about.
+
+## Components Overview
+
+The main components in this circuit are:
+- ATmega328P microcontroller (U1)
+- 16 MHz crystal (Y1) with two 22pF loading capacitors (C1, C2)
+- 100nF decoupling capacitors on VCC and AVCC (C3, C4)
+- 10kΩ reset pull-up resistor (R1) and reset push button (SW1)
+- A power indicator LED (LED1) with its current limiting resistor (R2)
+
+## Creating the Circuit
+
+Open [snippets.tscircuit.com](https://snippets.tscircuit.com) and create a new
+snippet. The ATmega328P is modelled with a `<chip>` so we can label every pin
+with its Arduino name:
+
+```tsx
+import { useResistor, useCapacitor, useLed } from "@tscircuit/core"
+
+export default () => {
+  const C1 = useCapacitor("C1", { capacitance: "22pF" })
+  const C2 = useCapacitor("C2", { capacitance: "22pF" })
+  const C3 = useCapacitor("C3", { capacitance: "100nF" })
+  const C4 = useCapacitor("C4", { capacitance: "100nF" })
+  const R1 = useResistor("R1", { resistance: "10k" })
+  const R2 = useResistor("R2", { resistance: "330" })
+  const LED1 = useLed("LED1")
+
+  return (
+    <board width="60mm" height="50mm" routingDisabled>
+      {/* ATmega328P microcontroller */}
+      <chip
+        name="U1"
+        manufacturerPartNumber="ATmega328P-PU"
+        schPortArrangement={{
+          leftSide: {
+            pins: [
+              "pin1",
+              "pin2",
+              "pin3",
+              "pin4",
+              "pin5",
+              "pin6",
+              "pin7",
+              "pin8",
+              "pin9",
+              "pin10",
+              "pin11",
+              "pin12",
+              "pin13",
+              "pin14",
+            ],
+            direction: "top-to-bottom",
+          },
+          rightSide: {
+            pins: [
+              "pin28",
+              "pin27",
+              "pin26",
+              "pin25",
+              "pin24",
+              "pin23",
+              "pin22",
+              "pin21",
+              "pin20",
+              "pin19",
+              "pin18",
+              "pin17",
+              "pin16",
+              "pin15",
+            ],
+            direction: "top-to-bottom",
+          },
+        }}
+        pinLabels={{
+          pin1: "RESET",
+          pin2: "D0_RX",
+          pin3: "D1_TX",
+          pin4: "D2",
+          pin5: "D3",
+          pin6: "D4",
+          pin7: "VCC",
+          pin8: "GND",
+          pin9: "XTAL1",
+          pin10: "XTAL2",
+          pin11: "D5",
+          pin12: "D6",
+          pin13: "D7",
+          pin14: "D8",
+          pin15: "D9",
+          pin16: "D10",
+          pin17: "D11",
+          pin18: "D12",
+          pin19: "D13",
+          pin20: "AVCC",
+          pin21: "AREF",
+          pin22: "GND",
+          pin23: "A0",
+          pin24: "A1",
+          pin25: "A2",
+          pin26: "A3",
+          pin27: "A4_SDA",
+          pin28: "A5_SCL",
+        }}
+        schWidth={2}
+        schX={0}
+        schY={0}
+      />
+
+      {/* 16 MHz crystal and loading capacitors */}
+      <crystal
+        name="Y1"
+        frequency="16MHz"
+        loadCapacitance="22pF"
+        pin1="U1.XTAL1"
+        pin2="U1.XTAL2"
+        schX={-8}
+        schY={-2}
+      />
+      <C1 pin1="U1.XTAL1" pin2="net.GND" schX={-10} schY={-3} />
+      <C2 pin1="U1.XTAL2" pin2="net.GND" schX={-10} schY={-1} />
+
+      {/* Decoupling capacitors */}
+      <C3 pin1="U1.VCC" pin2="net.GND" schX={-6} schY={4} />
+      <C4 pin1="U1.AVCC" pin2="net.GND" schX={6} schY={4} />
+
+      {/* Reset circuit */}
+      <R1 pin1="net.VCC" pin2="U1.RESET" schX={-8} schY={6} />
+      <pushbutton name="SW1" pin1="U1.RESET" pin2="net.GND" schX={-10} schY={6} />
+
+      {/* Power indicator LED */}
+      <R2 pin1="net.VCC" pin2={LED1.pos} schX={8} schY={-6} />
+      <LED1 neg="net.GND" schX={10} schY={-6} />
+
+      {/* Power and ground nets */}
+      <trace from="U1.VCC" to="net.VCC" />
+      <trace from="U1.AVCC" to="net.VCC" />
+      <trace from="U1.GND" to="net.GND" />
+    </board>
+  )
+}
+```
+
+## The ATmega328P Pinout
+
+The `pinLabels` map the 28 physical DIP pins to the names printed on the Arduino
+Uno headers, which makes the schematic easy to read:
+
+- **Digital pins** `D0`–`D13` (with `D0_RX`/`D1_TX` used for serial)
+- **Analog pins** `A0`–`A5` (`A4_SDA`/`A5_SCL` double as the I²C bus)
+- **Power pins** `VCC`, `AVCC`, `AREF` and the two `GND` pins
+- **Clock pins** `XTAL1`, `XTAL2` for the external crystal
+- **`RESET`** for the reset circuit
+
+## Clock Circuit
+
+The Arduino Uno runs at 16 MHz using an external crystal. The crystal sits
+between `XTAL1` and `XTAL2`, with a 22pF capacitor from each pin to ground:
+
+```tsx
+<crystal
+  name="Y1"
+  frequency="16MHz"
+  loadCapacitance="22pF"
+  pin1="U1.XTAL1"
+  pin2="U1.XTAL2"
+/>
+<C1 pin1="U1.XTAL1" pin2="net.GND" />
+<C2 pin1="U1.XTAL2" pin2="net.GND" />
+```
+
+## Reset Circuit
+
+A 10kΩ resistor pulls the `RESET` pin up to `VCC`, while the push button shorts
+it to ground to reset the microcontroller:
+
+```tsx
+<R1 pin1="net.VCC" pin2="U1.RESET" />
+<pushbutton name="SW1" pin1="U1.RESET" pin2="net.GND" />
+```
+
+## Power and Decoupling
+
+The ATmega328P has separate digital (`VCC`) and analog (`AVCC`) supplies. Both
+are tied to the `VCC` net and each gets a 100nF decoupling capacitor placed
+close to the pin:
+
+```tsx
+<C3 pin1="U1.VCC" pin2="net.GND" />
+<C4 pin1="U1.AVCC" pin2="net.GND" />
+
+<trace from="U1.VCC" to="net.VCC" />
+<trace from="U1.AVCC" to="net.VCC" />
+<trace from="U1.GND" to="net.GND" />
+```
+
+## Testing Your Circuit
+
+Click "Run" and switch to the **Schematic** view to see the ATmega328P with its
+crystal, reset and power circuitry. Because this snippet is schematic only,
+there is no PCB or 3D view to inspect.
+
+## Next Steps
+
+Try extending the design to a full Arduino Uno:
+- Add the USB-B connector and ATmega16U2 USB-to-serial bridge
+- Include the 5V and 3.3V voltage regulators
+- Break out the digital and analog pins to header connectors
+- Add the RX/TX and pin 13 indicator LEDs
+
+Remember to save your snippet if you want to share it or use it in other projects!
+
+:::info
+  The Arduino Uno is an open-source hardware design. For the complete reference
+  schematic, see the official [Arduino Uno documentation](https://docs.arduino.cc/hardware/uno-rev3).
+:::
