@@ -1,0 +1,294 @@
+---
+title: 'ESP32 PCB Layout and Routing'
+description: 'Learn how to lay out and route the ESP32-D0WD development board PCB'
+icon: 'code'
+---
+
+## Overview
+
+In this tutorial, we'll take the [ESP32-D0WD schematic circuit](./ESP32-D0WDQ6-schematic) and convert it into a fully laid-out PCB. We'll cover component placement, trace routing, RF layout considerations, and multi-layer routing with vias.
+
+:::info
+  This tutorial continues from the [ESP32-D0WD Development Circuit](./ESP32-D0WDQ6-schematic) schematic tutorial. Make sure you've completed that one first.
+:::
+
+## Setting Up the Board
+
+Open [snippets.tscircuit.com](https://snippets.tscircuit.com) and import your ESP32 module. We'll wrap it in a `<board>` element to define the PCB dimensions:
+
+```tsx
+import { useESP32_D0WD } from "@tsci/AnasSarkiz.ESP32_D0WD"
+
+export default () => {
+  const ESP32 = useESP32_D0WD("U2")
+  return (
+    <board width="50mm" height="50mm">
+      <ESP32 pcbX={0} pcbY={0} />
+    </board>
+  )
+}
+```
+
+## Placing the ESP32 Chip
+
+The ESP32-D0WD is a QFN-48 package. Place it at the center of the board and set its PCB position:
+
+```tsx
+const ESP32 = useESP32_D0WD("U2")
+
+return (
+  <board width="50mm" height="50mm">
+    <ESP32 pcbX={0} pcbY={0} />
+  </board>
+)
+```
+
+## Placing Decoupling Capacitors
+
+Decoupling capacitors must be placed as close as possible to their respective power pins. Use 0402 footprints and position them within 0.5–1mm of each power pin:
+
+```tsx
+{/* VDD3P3_CPU decoupling */}
+<capacitor
+  name="C4"
+  capacitance="0.1uF"
+  footprint="0402"
+  pcbX={3}
+  pcbY={2}
+  pcbRotation={90}
+/>
+
+{/* VDD3P3_RTC decoupling */}
+<capacitor
+  name="C19"
+  capacitance="0.1uF"
+  footprint="0402"
+  pcbX={3}
+  pcbY={-2}
+  pcbRotation={90}
+/>
+
+{/* VDDA decoupling */}
+<capacitor
+  name="C9"
+  capacitance="1nF"
+  footprint="0402"
+  pcbX={-3}
+  pcbY={2}
+  pcbRotation={90}
+/>
+
+{/* Bulk capacitors for VDD33 rail */}
+<capacitor
+  name="C11"
+  capacitance="1uF"
+  footprint="0402"
+  pcbX={-5}
+  pcbY={3}
+  pcbRotation={90}
+/>
+<capacitor
+  name="C13"
+  capacitance="10uF"
+  footprint="0402"
+  pcbX={-7}
+  pcbY={3}
+  pcbRotation={90}
+/>
+```
+
+## Placing the Crystal Oscillator
+
+The crystal (U1) should be placed close to the XTAL_P and XTAL_N pins of the ESP32. Keep the crystal traces short to minimize noise:
+
+```tsx
+<chip
+  name="U1"
+  pcbX={5}
+  pcbY={8}
+  pcbRotation={0}
+  footprint="smd4"
+/>
+
+{/* Crystal load capacitors */}
+<capacitor
+  name="C1"
+  capacitance="12pF"
+  footprint="0402"
+  pcbX={3.5}
+  pcbY={8}
+  pcbRotation={90}
+/>
+<capacitor
+  name="C2"
+  capacitance="12pF"
+  footprint="0402"
+  pcbX={6.5}
+  pcbY={8}
+  pcbRotation={90}
+/>
+```
+
+## RF Layout: Antenna Placement
+
+The antenna (ANT1) must be placed at the board edge with a ground keepout area beneath it. The RF matching network (L4, L5) connects the ESP32 RF output to the antenna:
+
+```tsx
+{/* Antenna at board edge */}
+<chip
+  name="ANT1"
+  pcbX={-20}
+  pcbY={0}
+/>
+
+{/* RF matching inductors */}
+<inductor
+  name="L4"
+  inductance="2.0nH"
+  footprint="0402"
+  pcbX={-12}
+  pcbY={0}
+  pcbRotation={0}
+/>
+<inductor
+  name="L5"
+  inductance="3.9nH"
+  footprint="0402"
+  pcbX={-14}
+  pcbY={0}
+  pcbRotation={0}
+/>
+```
+
+:::note
+  Keep a copper-free zone under the antenna trace and the antenna itself. Any ground plane beneath the antenna will detune it and reduce RF performance.
+:::
+
+## Placing Flash and PSRAM Memory
+
+Place the SPI flash (U3) and PSRAM (U4) close to the ESP32's SPI pins (SD_CLK, SD_DATA_0–3) to minimize trace lengths at high SPI frequencies:
+
+```tsx
+{/* Flash memory */}
+<chip
+  name="U3"
+  footprint="soic8"
+  pcbX={12}
+  pcbY={5}
+  pcbRotation={0}
+/>
+
+{/* PSRAM */}
+<chip
+  name="U4"
+  footprint="soic8"
+  pcbX={12}
+  pcbY={-5}
+  pcbRotation={0}
+/>
+```
+
+## Routing Power Traces
+
+Power traces should be wider than signal traces. Use at least 0.3mm for power and 0.15mm for signals:
+
+```tsx
+{/* VDD33 power rail */}
+<trace from=".C3 .pos" to="net.VDD33" />
+<trace from=".C13 .pos" to="net.VDD33" />
+<trace from=".C9 .pos" to="net.VDD33" />
+<trace from=".C19 .pos" to="net.VDD33" />
+<trace from=".C4 .pos" to="net.VDD33" />
+```
+
+## Routing Signal Traces with Vias
+
+Complex signal routing often requires vias to switch between the top and bottom copper layers. Use `pcb_route_hints` to direct the router:
+
+```tsx
+{/* Route SPI CLK with a via to avoid crossing power traces */}
+<trace
+  from={ESP32.SD_CLK}
+  to=".U3 .pin6"
+  pcb_route_hints={[
+    {
+      x: 8,
+      y: 2,
+      via: true,
+    },
+    {
+      x: 10,
+      y: 4,
+      via: true,
+    },
+  ]}
+/>
+```
+
+:::tip
+  Double-click inside the PCB Viewer to read the cursor coordinates. Use these to plan your `pcb_route_hints` waypoints.
+:::
+
+## Routing the Crystal Traces
+
+Crystal traces are sensitive to noise and length. Route them directly without vias and keep them away from other signals:
+
+```tsx
+<trace from={ESP32.XTAL_P} to=".R2 .pin1" />
+<trace from=".R2 .pin2" to=".U1 .pin1" />
+<trace from=".U1 .pin3" to=".C2 .pos" />
+<trace from=".C2 .neg" to="net.GND" />
+<trace from=".C1 .neg" to="net.GND" />
+```
+
+## Adding a Ground Pour
+
+A solid ground plane on the bottom layer improves EMI performance and gives the autorouter more options. In tscircuit you can add a `<groundplane>` element:
+
+```tsx
+<board width="50mm" height="50mm">
+  {/* all components */}
+  <groundplane layer="bottom" />
+</board>
+```
+
+## Viewing the Result
+
+Click **Run** to render your circuit, then switch to the **PCB** tab to inspect the layout:
+
+<figure>
+<img src="/img/ESP32-D0WDQ6/pcb.png" alt="ESP32 PCB layout view" />
+<figcaption>PCB layout view of the ESP32 development circuit</figcaption>
+</figure>
+
+## PCB Layout Checklist
+
+Before sending your board to a manufacturer, verify:
+
+1. **Decoupling capacitors** are within 1mm of their power pins
+2. **Crystal traces** are short (< 5mm), away from noisy signals
+3. **Antenna keepout** — no copper beneath the antenna footprint
+4. **SPI memory traces** are length-matched (< 0.5mm difference)
+5. **Power traces** are at least 0.3mm wide
+6. **Ground vias** stitch top and bottom ground pours together
+
+## Exporting for Manufacturing
+
+Once the layout looks good, export Gerber files:
+
+```
+File > Export > Gerbers
+```
+
+The resulting ZIP file can be uploaded directly to [JLCPCB](https://jlcpcb.com), [PCBWay](https://www.pcbway.com), or [MacroFab](https://macrofab.com).
+
+## Next Steps
+
+- Add USB-to-UART bridge (CP2102 or CH340) for programming
+- Include a 3.3V LDO regulator (e.g., AMS1117-3.3) for standalone operation
+- Add mounting holes in the four corners using `<hole>`
+- Export BOM and PnP files for assembly
+
+:::info
+  Want to see this circuit in action? Check out the [live example](https://snippets.tscircuit.com/AnasSarkiz/ESP32_module)
+:::
