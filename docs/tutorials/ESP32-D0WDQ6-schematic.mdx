@@ -27,11 +27,11 @@ import { useESP32_D0WD } from "@tsci/AnasSarkiz.ESP32_D0WD"
 import { useResistor, useCapacitor } from "@tscircuit/core"
 
 export const ESP32Module = (props: { name: string }) => {
-  const ESP32 = useESP32("U2")
+  const ESP32 = useESP32_D0WD("U2")
 
   // Capacitors
-  const C1 = useCapacitor("C1", { capacitance: "0F" }) //TDB
-  const C2 = useCapacitor("C2", { capacitance: "0F" }) //TDB
+  const C1 = useCapacitor("C1", { capacitance: "10pF" })
+  const C2 = useCapacitor("C2", { capacitance: "10pF" })
   const C3 = useCapacitor("C3", { capacitance: "100pF" })
   const C4 = useCapacitor("C4", { capacitance: "0.1uF" })
   const C5 = useCapacitor("C5", { capacitance: "10nF" }) // 10nF/6.3V (10%)
@@ -40,11 +40,11 @@ export const ESP32Module = (props: { name: string }) => {
   const C10 = useCapacitor("C10", { capacitance: "0.1uF" })
   const C11 = useCapacitor("C11", { capacitance: "1uF" })
   const C13 = useCapacitor("C13", { capacitance: "10uF" })
-  const C14 = useCapacitor("C14", { capacitance: "0" }) // TBD
-  const C15 = useCapacitor("C15", { capacitance: "0" }) // TBD
+  const C14 = useCapacitor("C14", { capacitance: "1pF" })
+  const C15 = useCapacitor("C15", { capacitance: "1pF" })
   const C19 = useCapacitor("C19", { capacitance: "0.1uF" })
   const C20 = useCapacitor("C20", { capacitance: "1uF" })
-  const C21 = useCapacitor("C21", { capacitance: "0" }) // NC
+  const C21 = useCapacitor("C21", { capacitance: "0.1uF" })
   const C24 = useCapacitor("C24", { capacitance: "1uF" })
 
   // Resistors
@@ -87,7 +87,7 @@ export const ESP32Module = (props: { name: string }) => {
 
       {/* Inductors */}
       <inductor name="L4" inductance="2.0nH" schX={-9} schY={3.5} />
-      <inductor name="L5" inductance="TBD" schX={-9} schY={1.58} />
+      <inductor name="L5" inductance="2.0nH" schX={-9} schY={1.58} />
 
       {/* Antenna */}
       <chip
@@ -290,7 +290,7 @@ The ESP32 requires several decoupling capacitors for stable operation:
 
 ```tsx
 // Capacitors
-const C1 = useCapacitor("C1", { capacitance: "0F" }) // Crystal capacitor
+const C1 = useCapacitor("C1", { capacitance: "10pF" }) // Crystal load capacitor
 const C4 = useCapacitor("C4", { capacitance: "0.1uF" }) // VDD3P3_CPU decoupling
 const C19 = useCapacitor("C19", { capacitance: "0.1uF" }) // VDD3P3_RTC decoupling
 const C20 = useCapacitor("C20", { capacitance: "1uF" }) // General decoupling
